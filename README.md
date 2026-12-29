@@ -2,7 +2,7 @@
 
 Endless runner mobile (façon Temple Run / Subway Surfers) : tu dévales une montagne enneigée, une avalanche te poursuit, et tu dois tenir le plus longtemps possible.
 
-**Jouer (après activation de GitHub Pages) :** [https://hasnikli.github.io/Glide-runner/](https://hasnikli.github.io/Glide-runner/)
+**Jouer :** [https://hasnikli.github.io/Glide-runner/](https://hasnikli.github.io/Glide-runner/)
 
 ## Jouer
 
@@ -43,13 +43,13 @@ npm run preview
 
 Le workflow `.github/workflows/pages.yml` déploie `dist/` à chaque push sur `main`.
 
-Si la page n’est pas encore en ligne, active Pages une fois :
+Pages est activé avec **Source : GitHub Actions**. Si un déploiement échoue encore, vérifie :
 
 1. Repo GitHub → **Settings** → **Pages**
 2. **Source** : **GitHub Actions**
 3. Relance le workflow *Deploy GitHub Pages* (onglet Actions) ou pousse sur `main`
 
-Le dépôt est public ; l’URL attendue est `https://hasnikli.github.io/Glide-runner/`.
+URL publique : `https://hasnikli.github.io/Glide-runner/`.
 
 ## Architecture
 
