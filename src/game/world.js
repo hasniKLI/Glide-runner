@@ -37,7 +37,7 @@ export class World {
 
     this.lanes = new THREE.Group();
     const laneMat = new THREE.MeshLambertMaterial({ color: this.season.groundAccent });
-    for (const x of [-2.35, 0, 2.35]) {
+    for (const x of LANES) {
       const strip = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 220), laneMat);
       strip.rotation.x = -Math.PI / 2;
       strip.position.set(x, 0.02, 0);

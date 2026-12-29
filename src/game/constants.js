@@ -1,4 +1,5 @@
-export const LANES = [-2.35, 0, 2.35];
+// Camera looks down +Z from behind the skier, so world +X is screen-left.
+export const LANES = [2.35, 0, -2.35];
 export const LANE_COUNT = 3;
 
 export const STORAGE_KEYS = {

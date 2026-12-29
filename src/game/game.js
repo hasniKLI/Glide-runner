@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PHYS } from './constants.js';
+import { LANES, PHYS } from './constants.js';
 import { GameAudio } from './audio.js';
 import { Input } from './input.js';
 import { Player } from './player.js';
@@ -229,7 +229,7 @@ export class Game {
       const rollingClear = item.kind === 'branch' && p.mode === 'snowball';
       if (jumpingClear || rollingClear) continue;
 
-      const settled = Math.abs(p.x - [-2.35, 0, 2.35][p.lane]) < 0.42;
+      const settled = Math.abs(p.x - LANES[p.lane]) < 0.42;
       const headOn = settled && item.lane === p.lane;
       item.alive = false;
       item.mesh.visible = false;
