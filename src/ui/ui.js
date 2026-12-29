@@ -17,11 +17,17 @@ export class UI {
       snow: root.querySelector('#snow-bar'),
       snowFill: root.querySelector('#snow-fill'),
       warn: root.querySelector('#avalanche-warn'),
+      meter: root.querySelector('#avalanche-meter'),
+      meterFill: root.querySelector('#avalanche-fill'),
+      meterGap: root.querySelector('#avalanche-gap'),
+      snowCount: root.querySelector('#snow-count'),
+      planche: root.querySelector('#planche-chip'),
       hint: root.querySelector('#hint'),
       toast: root.querySelector('#toast'),
       best: root.querySelector('#title-best'),
       challenge: root.querySelector('#challenge-banner'),
       overScore: root.querySelector('#over-score'),
+      overKicker: root.querySelector('#over-kicker'),
       overDist: root.querySelector('#over-dist'),
       overCoins: root.querySelector('#over-coins'),
       overBest: root.querySelector('#over-best'),
@@ -38,6 +44,11 @@ export class UI {
         <h1 class="logo">GLIDE<span>RUNNER</span></h1>
         <p class="tagline">Saison Hiver · Fuite néon</p>
         <p id="challenge-banner" class="challenge-banner" hidden></p>
+        <div class="howto">
+          <span>← → voies</span>
+          <span>↑ sauter</span>
+          <span>↓ rouler</span>
+        </div>
         <button class="btn" id="btn-play">JOUER</button>
         <button class="btn secondary" id="btn-skins">SKINS</button>
         <p class="best" id="title-best">Meilleur : 0</p>
@@ -57,18 +68,26 @@ export class UI {
       </div>
       <div id="boost-bar" class="boost-bar hidden"><span id="boost-fill"></span></div>
       <div id="snow-bar" class="snowball-bar hidden"><span id="snow-fill"></span></div>
+      <div id="snow-count" class="snow-count hidden">3</div>
+      <div id="avalanche-meter" class="avalanche-meter hidden">
+        <span class="label">Avalanche</span>
+        <div class="meter-track"><span id="avalanche-fill"></span></div>
+        <span id="avalanche-gap">16 m</span>
+      </div>
+      <div id="planche-chip" class="planche-chip hidden">Planche néon</div>
       <div id="avalanche-warn" class="hint hidden">AVALANCHE PROCHE !</div>
       <p id="hint" class="hint hidden"></p>
       <div id="toast" class="toast hidden"></div>
       <section id="screen-over" class="screen hidden">
         <div class="panel interactive">
-          <h2>GAME OVER</h2>
+          <h2>L'AVALANCHE T'A EU</h2>
+          <p class="over-kicker" id="over-kicker">Nouveau record ? Défie tes potes.</p>
           <div class="score-xl" id="over-score">0</div>
           <div class="row"><span>Distance</span><strong id="over-dist">0 m</strong></div>
           <div class="row"><span>Pièces</span><strong id="over-coins">0</strong></div>
           <div class="row"><span>Meilleur</span><strong id="over-best">0</strong></div>
-          <button class="btn" id="btn-retry">REJOUER</button>
           <button class="btn magenta" id="btn-share">DÉFIE TES POTES</button>
+          <button class="btn" id="btn-retry">REJOUER</button>
           <button class="btn secondary" id="btn-clip">SAUVER LE CLIP</button>
           <button class="btn secondary" id="btn-menu">MENU</button>
           <p class="clip-note" id="clip-note"></p>
@@ -89,6 +108,11 @@ export class UI {
     this.els.skins.classList.toggle('hidden', name !== 'skins');
     this.els.over.classList.toggle('hidden', name !== 'over');
     this.els.hud.classList.toggle('hidden', name !== 'play');
+    this.els.meter.classList.toggle('hidden', name !== 'play');
+    if (name !== 'play') {
+      this.els.snowCount.classList.add('hidden');
+      this.els.planche.classList.add('hidden');
+    }
   }
 
   setBest(n) {
@@ -122,11 +146,21 @@ export class UI {
     if (boosting) this.els.boostFill.style.transform = `scaleX(${player.boostT / 7.2})`;
     const rolling = player.mode === 'snowball';
     this.els.snow.classList.toggle('hidden', !rolling);
-    if (rolling) this.els.snowFill.style.transform = `scaleX(${Math.max(0, player.snowballT / 3)})`;
+    this.els.snowCount.classList.toggle('hidden', !rolling);
+    if (rolling) {
+      this.els.snowFill.style.transform = `scaleX(${Math.max(0, player.snowballT / 3)})`;
+      this.els.snowCount.textContent = String(Math.max(1, Math.ceil(player.snowballT)));
+    }
+    this.els.planche.classList.toggle('hidden', !player.planche);
   }
 
-  setAvalancheWarning(gap) {
-    this.els.warn.classList.toggle('hidden', gap > 9);
+  setAvalancheMeter(closeness, gap) {
+    const playing = !this.els.hud.classList.contains('hidden');
+    this.els.meter.classList.toggle('hidden', !playing);
+    if (!playing) return;
+    this.els.meterFill.style.transform = `scaleX(${Math.max(0.08, closeness)})`;
+    this.els.meterGap.textContent = `${Math.max(0, gap).toFixed(0)} m`;
+    this.els.warn.classList.toggle('hidden', gap > 8);
   }
 
   setHint(text) {
@@ -143,6 +177,8 @@ export class UI {
 
   showGameOver({ score, distance, coins, best, clipSupported, clipReady }) {
     this.els.overScore.textContent = String(Math.floor(score));
+    this.els.overKicker.textContent =
+      Math.floor(score) >= best ? 'Record battu ! Envoie le défi.' : 'Battu par l’avalanche. Prends ta revanche.';
     this.els.overDist.textContent = `${Math.floor(distance)} m`;
     this.els.overCoins.textContent = String(coins);
     this.els.overBest.textContent = String(best);

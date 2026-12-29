@@ -8,7 +8,7 @@ export function createTree(season) {
   const g = new THREE.Group();
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.9, 6), lambert(0x5a3a22));
   trunk.position.y = 0.45;
-  const leaves = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.1, 7), lambert(season.tree));
+  const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.05, 2.35, 7), lambert(season.tree));
   leaves.position.y = 1.7;
   const snow = new THREE.Mesh(new THREE.ConeGeometry(0.7, 0.7, 7), lambert(season.treeSnow));
   snow.position.y = 2.45;
@@ -33,7 +33,7 @@ export function createFence(season) {
   const postR = postL.clone();
   postL.position.set(-0.85, 0.52, 0);
   postR.position.set(0.85, 0.52, 0);
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.1), lambert(season.fence));
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.16, 0.12), lambert(0xffb14a));
   bar.position.y = 0.72;
   const bar2 = bar.clone();
   bar2.position.y = 0.38;
@@ -76,15 +76,71 @@ export function createCoin(season) {
 
 export function createBoostPickup(season) {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.32, 1.2), lambert(season.boost.color));
-  body.position.y = 0.4;
+  const vehicle = createSnowmobilePickup(season);
+  vehicle.scale.setScalar(0.72);
   const glow = new THREE.Mesh(
-    new THREE.SphereGeometry(0.85, 10, 8),
-    new THREE.MeshBasicMaterial({ color: season.boost.color, transparent: true, opacity: 0.18 })
+    new THREE.TorusGeometry(0.95, 0.07, 8, 18),
+    new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.85 })
   );
-  glow.position.y = 0.5;
-  g.add(body, glow);
+  glow.rotation.x = Math.PI / 2;
+  glow.position.y = 0.12;
+  g.add(vehicle, glow);
   g.userData.kind = 'boost';
+  return g;
+}
+
+function createSnowmobilePickup(season) {
+  const g = new THREE.Group();
+  const accent = season.boost.color;
+  const track = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.26, 1.45), lambert(0x1a1f2b));
+  track.position.y = 0.22;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.3, 1.05), lambert(accent));
+  body.position.y = 0.46;
+  const skiL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.85), lambert(0xe8f2fb));
+  const skiR = skiL.clone();
+  skiL.position.set(-0.32, 0.1, 0.85);
+  skiR.position.set(0.32, 0.1, 0.85);
+  const bars = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.06), lambert(0xdde7f2));
+  bars.position.set(0, 0.82, 0.28);
+  g.add(track, body, skiL, skiR, bars);
+  return g;
+}
+
+export function createRamp(season) {
+  const g = new THREE.Group();
+  const len = 9.2;
+  const height = 1.48;
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.16, len), lambert(0xc9a36a));
+  deck.position.set(0, height, len * 0.42);
+  const slope = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.16, 3.4), lambert(0xb8894e));
+  slope.position.set(0, height * 0.48, -0.2);
+  slope.rotation.x = -0.42;
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.12, 0.22), lambert(season.fence));
+  lip.position.set(0, height + 0.08, len * 0.42 + len * 0.48);
+  const postL = new THREE.Mesh(new THREE.BoxGeometry(0.12, height, 0.12), lambert(season.fence));
+  const postR = postL.clone();
+  postL.position.set(-0.85, height * 0.5, len * 0.7);
+  postR.position.set(0.85, height * 0.5, len * 0.7);
+  g.add(deck, slope, lip, postL, postR);
+  g.userData.kind = 'ramp';
+  return g;
+}
+
+export function createPlanche() {
+  const g = new THREE.Group();
+  const board = new THREE.Mesh(
+    new THREE.BoxGeometry(0.7, 0.08, 1.35),
+    new THREE.MeshBasicMaterial({ color: 0x7af0ff })
+  );
+  board.position.y = 0.55;
+  const glow = new THREE.Mesh(
+    new THREE.TorusGeometry(0.7, 0.06, 8, 16),
+    new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity: 0.8 })
+  );
+  glow.rotation.x = Math.PI / 2;
+  glow.position.y = 0.2;
+  g.add(board, glow);
+  g.userData.kind = 'planche';
   return g;
 }
 

@@ -9,6 +9,7 @@ import { ClipRecorder } from './recorder.js';
 import { shareChallenge, shareClip } from './share.js';
 import { loadBest, loadSkin, markTutorialSeen, saveBest, saveSkin, tutorialSeen } from './storage.js';
 import { getSeason } from '../seasons/index.js';
+import { Fx } from './fx.js';
 
 export class Game {
   constructor(canvas, ui) {
@@ -49,6 +50,7 @@ export class Game {
     this.world = new World(this.scene, this.season);
     this.player = new Player(this.scene, this.skin, this.season);
     this.avalanche = new Avalanche(this.scene, this.season);
+    this.fx = new Fx(this.scene);
     this.world.reset();
 
     this.ui.setBest(this.best);
@@ -109,12 +111,13 @@ export class Game {
     this.world.reset();
     this.avalanche.reset();
     this.clipBlob = null;
+    this.crashT = 0;
     this.recorder.start();
     this.state = 'play';
     this.ui.show('play');
     this.hintT = tutorialSeen() ? 0 : 6.5;
     if (this.hintT) {
-      this.ui.setHint('Glisse ← → pour les voies · ↑ sauter · ↓ boule de neige (sors en 3 s)');
+      this.ui.setHint('Glisse ← → voies · ↑ sauter les barrières · ↓ rouler sous les branches');
     } else {
       this.ui.setHint('');
     }
@@ -133,18 +136,58 @@ export class Game {
     return this.player.distance + this.coins;
   }
 
+  buzz(pattern) {
+    try {
+      navigator.vibrate?.(pattern);
+    } catch {
+      /* haptics optional */
+    }
+  }
+
+  resolveHit(kind) {
+    const p = this.player;
+    const result = kind === 'crash' ? p.crash(this.audio) : p.stumble(this.audio);
+    if (result === 'ignore') return;
+    if (result === 'planche') {
+      this.avalanche.onStumble();
+      this.shake = 0.4;
+      this.ui.toast('Planche néon ! Seconde chance');
+      this.buzz([20, 30, 20]);
+      return;
+    }
+    if (result === 'crash') {
+      this.avalanche.onCrash();
+      this.shake = 0.9;
+      this.crashT = PHYS.crashTime;
+      this.ui.toast('Crash !');
+      this.buzz([40, 40, 80]);
+      this.fx.burst(this.player.x, 1, this.player.z, 0xff4fd8, 18);
+      return;
+    }
+    this.avalanche.onStumble();
+    this.shake = 0.5;
+    this.ui.toast(p.stumbleChainT > PHYS.stumbleWindow - 0.2 ? "Trébuche ! L'avalanche fond sur toi" : 'Encore un choc = fini');
+    this.buzz(30);
+  }
+
   handleCollisions() {
     const p = this.player;
+    if (p.mode === 'crash') return;
+    p.groundY = this.world.rideHeight(p);
+    p.onRamp = p.groundY > 0.2;
+
     for (const item of this.world.nearby(p.z)) {
       const dx = Math.abs(item.mesh.position.x - p.x);
-      if (dx > 1.2) continue;
+      if (dx > 1.15) continue;
 
       if (item.kind === 'coin') {
-        if (Math.abs(p.y + 0.85 - item.mesh.position.y) < 1.15) {
+        if (Math.abs(p.y + 0.85 - item.mesh.position.y) < 1.2) {
           item.alive = false;
           item.mesh.visible = false;
           this.coins += 1;
           this.audio.coin();
+          this.buzz(12);
+          this.fx.burst(p.x, p.y + 1, p.z, 0xffd56a, 8);
         }
         continue;
       }
@@ -154,6 +197,23 @@ export class Game {
         item.mesh.visible = false;
         p.startBoost(this.audio);
         this.ui.toast('MOTONEIGE !');
+        this.buzz([18, 24, 18]);
+        continue;
+      }
+
+      if (item.kind === 'planche') {
+        item.alive = false;
+        item.mesh.visible = false;
+        p.planche = true;
+        this.ui.toast('Planche néon prête');
+        this.buzz(20);
+        continue;
+      }
+
+      if (item.kind === 'ramp') {
+        const local = p.z - item.z;
+        const hittingFront = local > -0.4 && local < 1.1 && p.y < 0.7 && p.lane === item.lane;
+        if (hittingFront && p.boostT <= 0) this.resolveHit('stumble');
         continue;
       }
 
@@ -164,19 +224,18 @@ export class Game {
         continue;
       }
 
-      let hit = false;
-      if (item.kind === 'tree') hit = true;
-      else if (item.kind === 'rock') hit = p.y < 0.85;
-      else if (item.kind === 'fence') hit = p.y < 0.95;
-      else if (item.kind === 'branch') hit = p.mode !== 'snowball';
+      const jumpingClear =
+        (item.kind === 'rock' && p.y > 0.85) || (item.kind === 'fence' && p.y > 0.95) || (p.onRamp && p.y > 1.1);
+      const rollingClear = item.kind === 'branch' && p.mode === 'snowball';
+      if (jumpingClear || rollingClear) continue;
 
-      if (!hit) continue;
+      const settled = Math.abs(p.x - [-2.35, 0, 2.35][p.lane]) < 0.42;
+      const headOn = settled && item.lane === p.lane;
       item.alive = false;
-      if (p.stumble(this.audio)) {
-        this.avalanche.onStumble();
-        this.shake = 0.45;
-        this.ui.toast("Aïe ! L'avalanche se rapproche");
-      }
+      item.mesh.visible = false;
+
+      if (item.kind === 'tree' && headOn) this.resolveHit('crash');
+      else this.resolveHit('stumble');
     }
   }
 
@@ -191,7 +250,7 @@ export class Game {
     this.ui.setBest(this.best);
     this.clipBlob = await this.recorder.stop();
     this.ui.setHint('');
-    this.ui.setAvalancheWarning(99);
+    this.ui.setAvalancheMeter(0, 99);
     this.ui.els.boost.classList.add('hidden');
     this.ui.els.snow.classList.add('hidden');
     this.ui.showGameOver({
@@ -209,8 +268,8 @@ export class Game {
     const p = this.player;
     if (this.state === 'play' || this.state === 'over') {
       const camX = THREE.MathUtils.lerp(this.camera.position.x, p.x * 0.4, 1 - Math.exp(-6 * dt));
-      this.camera.position.set(camX, 4.7 + p.y * 0.2, p.z - 9.1);
-      this.camera.lookAt(p.x, 1.15 + p.y * 0.25, p.z + 7.2);
+      this.camera.position.set(camX, 5.05 + p.y * 0.22, p.z - 9.6);
+      this.camera.lookAt(p.x, 1.25 + p.y * 0.28, p.z + 6.4);
     } else {
       const t = performance.now() / 1000;
       this.camera.position.set(Math.sin(t * 0.25) * 1.8, 2.15, -5.4);
@@ -232,7 +291,11 @@ export class Game {
     if (document.hidden) return;
 
     if (this.state === 'play') {
-      for (const action of this.input.consume()) this.player.applyAction(action, this.audio);
+      if (this.player.mode !== 'crash') {
+        for (const action of this.input.consume()) this.player.applyAction(action, this.audio);
+      } else {
+        this.input.consume();
+      }
       this.player.update(dt, this.audio);
       if (this.player.mode === 'explode' && !this._explodeHandled) {
         this._explodeHandled = true;
@@ -241,6 +304,7 @@ export class Game {
         this.avalanche.onBoom();
         this.shake = 0.6;
         this.ui.toast(lost ? `Boum ! -${lost} pièces` : 'Boum !');
+        this.buzz([30, 40, 50]);
       }
       if (this.player.mode !== 'explode') this._explodeHandled = false;
 
@@ -248,9 +312,17 @@ export class Game {
       this.handleCollisions();
       const av = this.avalanche.update(dt, this.player);
       this.audio.setRumble(0.08 + av.rumble * 0.4);
-      if (av.caught) this.endRun();
+      if (this.player.mode === 'crash') {
+        this.crashT -= dt;
+        if (this.crashT <= 0) this.endRun();
+      } else if (av.caught) {
+        this.player.crash(this.audio);
+        this.avalanche.onCrash();
+        this.crashT = PHYS.crashTime;
+        this.ui.toast("L'avalanche t'a rattrapé !");
+      }
       this.ui.updateHud(this.player, this.coins, this.score());
-      this.ui.setAvalancheWarning(av.gap);
+      this.ui.setAvalancheMeter(av.closeness, av.gap);
       if (this.hintT > 0) {
         this.hintT -= dt;
         if (this.hintT <= 0) this.ui.setHint('');
@@ -263,6 +335,7 @@ export class Game {
       this.audio.setRumble(this.state === 'title' ? 0.05 : 0.0001);
     }
 
+    if (this.state === 'play') this.fx.update(dt, this.player, this.player.boostT > 0);
     this.updateCamera(dt);
     this.renderer.render(this.scene, this.camera);
   }
@@ -284,6 +357,8 @@ export class Game {
       action: (a) => this.player.applyAction(a, this.audio),
       boost: () => this.player.startBoost(this.audio),
       state: () => this.state,
+      crash: () => this.resolveHit('crash'),
+      stumble: () => this.resolveHit('stumble'),
       snapshot: () => ({
         state: this.state,
         distance: this.player.distance,

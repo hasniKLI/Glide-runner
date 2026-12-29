@@ -15,7 +15,7 @@ export class Avalanche {
       blob.position.set((i - 5) * 0.95, 1.35 + (i % 3) * 0.45, (i % 3) * 0.35);
       this.group.add(blob);
     }
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(9.5, 2.2, 1.6), snowMat);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(11.5, 2.8, 1.8), snowMat);
     wall.position.set(0, 1.0, -0.4);
     this.group.add(wall);
 
@@ -32,29 +32,50 @@ export class Avalanche {
   reset() {
     this.gap = PHYS.avalancheStart;
     this.z = -this.gap;
-    this.group.scale.setScalar(0.64);
+    this.recoverLock = 0;
+    this.group.scale.setScalar(0.52);
     this.group.rotation.set(0, 0, 0);
   }
 
   onStumble() {
-    this.gap = Math.max(PHYS.avalancheCatch + 0.4, this.gap - 6.2);
+    this.recoverLock = PHYS.recoverDelay;
+    this.gap = Math.max(PHYS.avalancheCatch + 0.55, this.gap - 5.4);
   }
 
   onBoom() {
-    this.gap = Math.max(PHYS.avalancheCatch + 0.2, this.gap - 6.8);
+    this.recoverLock = PHYS.recoverDelay;
+    this.gap = Math.max(PHYS.avalancheCatch + 0.35, this.gap - 6.2);
+  }
+
+  onCrash() {
+    this.gap = PHYS.avalancheCatch;
   }
 
   update(dt, player) {
-    const recover = player.stumbleT > 0 || player.mode === 'dizzy' || player.mode === 'explode' ? -2.1 : 0.85;
-    this.gap = THREE.MathUtils.clamp(this.gap + recover * dt, 1.2, PHYS.avalancheStart + 1.5);
-    if (player.boostT > 0) this.gap = Math.min(PHYS.avalancheStart + 2, this.gap + 3.2 * dt);
+    if (this.recoverLock > 0) this.recoverLock -= dt;
+    if (player.mode === 'crash') {
+      this.gap = Math.max(1.1, this.gap - 10 * dt);
+    } else {
+      const hurting = player.stumbleT > 0 || player.mode === 'dizzy' || player.mode === 'explode';
+      let recover = 0;
+      if (hurting) recover = -1.6;
+      else if (this.recoverLock <= 0) recover = 1.05;
+      this.gap = THREE.MathUtils.clamp(this.gap + recover * dt, 1.15, PHYS.avalancheStart + 1.2);
+      if (player.boostT > 0) this.gap = Math.min(PHYS.avalancheStart + 1.5, this.gap + 2.8 * dt);
+    }
     this.z = player.z - this.gap;
-    const visualGap = THREE.MathUtils.clamp(5.4 + (this.gap - PHYS.avalancheCatch) * 0.05, 5.2, 6.2);
-    this.group.position.set(player.x * 0.1, -0.25, player.z - visualGap);
-    this.group.rotation.x = Math.sin(performance.now() / 80) * 0.07;
-    const pulse = 0.64 + Math.sin(performance.now() / 70) * 0.03;
+    const closeness = 1 - (this.gap - PHYS.avalancheCatch) / (PHYS.avalancheStart - PHYS.avalancheCatch);
+    const visualGap = THREE.MathUtils.clamp(6.6 + this.gap * 0.04, 6.5, 7.4);
+    this.group.position.set(player.x * 0.08, -0.42, player.z - visualGap);
+    this.group.rotation.x = Math.sin(performance.now() / 70) * (0.05 + closeness * 0.08);
+    const pulse = 0.62 + closeness * 0.18 + Math.sin(performance.now() / 70) * 0.025;
     this.group.scale.set(pulse, pulse, pulse);
-    const rumble = THREE.MathUtils.clamp(1 - (this.gap - PHYS.avalancheCatch) / 12, 0.18, 1);
-    return { caught: this.gap <= PHYS.avalancheCatch, rumble, gap: this.gap };
+    const rumble = THREE.MathUtils.clamp(0.2 + closeness * 0.8, 0.18, 1);
+    return {
+      caught: player.mode !== 'crash' && this.gap <= PHYS.avalancheCatch,
+      rumble,
+      gap: this.gap,
+      closeness: THREE.MathUtils.clamp(closeness, 0, 1),
+    };
   }
 }
