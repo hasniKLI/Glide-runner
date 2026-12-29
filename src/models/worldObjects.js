@@ -1,7 +1,28 @@
 import * as THREE from 'three';
 
+
 function lambert(color) {
   return new THREE.MeshLambertMaterial({ color });
+}
+
+function picto(text, color) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(7,11,22,0.78)';
+  ctx.beginPath();
+  ctx.arc(64, 64, 54, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.font = '800 78px Trebuchet MS, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 64, 70);
+  const tex = new THREE.CanvasTexture(c);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  sprite.scale.set(0.85, 0.85, 1);
+  return sprite;
 }
 
 export function createTree(season) {
@@ -33,11 +54,15 @@ export function createFence(season) {
   const postR = postL.clone();
   postL.position.set(-0.85, 0.52, 0);
   postR.position.set(0.85, 0.52, 0);
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.16, 0.12), lambert(0xffb14a));
-  bar.position.y = 0.72;
-  const bar2 = bar.clone();
-  bar2.position.y = 0.38;
-  g.add(postL, postR, bar, bar2);
+  const stripeA = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.18, 0.12), lambert(0xffd000));
+  stripeA.position.y = 0.74;
+  const stripeB = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.18, 0.12), lambert(0x1a1a1a));
+  stripeB.position.y = 0.5;
+  const stripeC = stripeA.clone();
+  stripeC.position.y = 0.26;
+  const mark = picto('↑', '#ffe566');
+  mark.position.set(0, 1.55, 0);
+  g.add(postL, postR, stripeA, stripeB, stripeC, mark);
   g.userData.kind = 'fence';
   return g;
 }
@@ -53,7 +78,9 @@ export function createBranch(season) {
   log.position.y = 1.55;
   const snow = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 0.28), lambert(0xf4fbff));
   snow.position.y = 1.7;
-  g.add(postL, postR, log, snow);
+  const mark = picto('↓', '#7af0ff');
+  mark.position.set(0, 2.35, 0);
+  g.add(postL, postR, log, snow, mark);
   g.userData.kind = 'branch';
   return g;
 }
@@ -79,12 +106,17 @@ export function createBoostPickup(season) {
   const vehicle = createSnowmobilePickup(season);
   vehicle.scale.setScalar(0.72);
   const glow = new THREE.Mesh(
-    new THREE.TorusGeometry(0.95, 0.07, 8, 18),
-    new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.85 })
+    new THREE.TorusGeometry(1.05, 0.1, 8, 18),
+    new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.95 })
   );
   glow.rotation.x = Math.PI / 2;
   glow.position.y = 0.12;
-  g.add(vehicle, glow);
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.55, 2.4, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+  );
+  beam.position.y = 1.3;
+  g.add(vehicle, glow, beam);
   g.userData.kind = 'boost';
   return g;
 }

@@ -6,6 +6,8 @@ export const STORAGE_KEYS = {
   best: 'glide-runner-best',
   skin: 'glide-runner-skin',
   tutorial: 'glide-runner-tutorial',
+  pseudo: 'glide-runner-pseudo',
+  mute: 'glide-runner-mute',
 };
 
 export const SKINS = [
@@ -43,5 +45,5 @@ export const PHYS = {
   coinLossOnBoom: 12,
   rampLen: 9.2,
   rampHeight: 1.48,
-  crashTime: 1.35,
+  crashTime: 1.05,
 };

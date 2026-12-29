@@ -18,7 +18,7 @@ export class Fx {
     return pts;
   }
 
-  burst(x, y, z, color, n = 14) {
+  burst(x, y, z, color, n = 22) {
     for (let i = 0; i < n; i++) {
       const mesh = new THREE.Mesh(
         new THREE.SphereGeometry(0.08 + Math.random() * 0.08, 6, 6),

@@ -6,8 +6,8 @@ export const winterSeason = {
   fog: 0xb7cfe4,
   fogNear: 24,
   fogFar: 88,
-  ground: 0xe7f1fa,
-  groundAccent: 0xc3d5e6,
+  ground: 0xc5d6e6,
+  groundAccent: 0x8eabc4,
   mountain: 0x9bb4c9,
   mountainSnow: 0xf4fbff,
   tree: 0x1f6b45,
@@ -21,8 +21,8 @@ export const winterSeason = {
   chaser: {
     id: 'avalanche',
     label: 'Avalanche',
-    color: 0xb7c6d6,
-    dust: 0x8ea0b4,
+    color: 0xf7fbff,
+    dust: 0xffffff,
     rumble: true,
   },
   boost: {

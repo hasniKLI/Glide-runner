@@ -37,6 +37,7 @@ export class Player {
     this.stumbleChainT = 0;
     this.planche = false;
     this.onRamp = false;
+    this.inverted = false;
     this.mascot.position.set(this.x, 0, this.z);
     this.mascot.rotation.set(0, 0, 0);
     this.snowmobile.visible = false;
@@ -58,8 +59,10 @@ export class Player {
     if (!this.alive || this.mode === 'explode' || this.mode === 'crash') return;
     const dizzy = this.mode === 'dizzy';
     let act = action;
+    this.inverted = false;
     if (dizzy && (act === 'left' || act === 'right') && Math.random() < 0.45) {
       act = act === 'left' ? 'right' : 'left';
+      this.inverted = true;
     }
 
     if (act === 'left' && this.lane > 0) {

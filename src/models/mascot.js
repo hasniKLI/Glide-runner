@@ -10,6 +10,14 @@ export function createMascot(skinState) {
   const group = new THREE.Group();
   group.name = 'mascot';
 
+  const outline = new THREE.Mesh(
+    new THREE.SphereGeometry(0.68, 18, 14),
+    new THREE.MeshBasicMaterial({ color: 0x1a2838, side: THREE.BackSide })
+  );
+  outline.scale.set(1, 1.08, 0.95);
+  outline.position.y = 0.78;
+  group.add(outline);
+
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 14), mat(skin.color));
   body.scale.set(1, 1.08, 0.95);
   body.position.y = 0.78;
@@ -61,21 +69,27 @@ export function createMascot(skinState) {
   hat.position.y = 1.38;
   group.add(hat);
 
-  const snowball = new THREE.Mesh(new THREE.SphereGeometry(0.72, 16, 12), mat(0xf4fbff));
+  const snowball = new THREE.Mesh(new THREE.SphereGeometry(0.72, 16, 12), mat(0xe8f1fa));
   snowball.position.y = 0.72;
   snowball.visible = false;
-  group.add(snowball);
+  const snowOutline = new THREE.Mesh(
+    new THREE.SphereGeometry(0.8, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0x24364a, side: THREE.BackSide })
+  );
+  snowOutline.position.y = 0.72;
+  snowOutline.visible = false;
+  group.add(snowOutline, snowball);
 
   const stars = new THREE.Group();
   for (let i = 0; i < 3; i++) {
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), mat(0xffd56a));
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), mat(0xffd56a));
     stars.add(star);
   }
   stars.visible = false;
   stars.position.y = 1.7;
   group.add(stars);
 
-  group.userData = { body, belly, visor, armL, armR, hat, snowball, stars, skiL, skiR };
+  group.userData = { body, belly, visor, armL, armR, hat, snowball, snowOutline, outline, stars, skiL, skiR };
   return group;
 }
 
@@ -105,9 +119,10 @@ export function createHat(hatId) {
 }
 
 export function applyMascotPose(mascot, player, time) {
-  const { body, armL, armR, snowball, stars, hat, skiL, skiR } = mascot.userData;
+  const { body, armL, armR, snowball, snowOutline, outline, stars, hat, skiL, skiR } = mascot.userData;
   const rolling = player.mode === 'snowball' || player.mode === 'explode';
   body.visible = !rolling;
+  outline.visible = !rolling;
   mascot.userData.belly.visible = !rolling;
   mascot.userData.visor.visible = !rolling;
   armL.visible = !rolling;
@@ -116,11 +131,15 @@ export function applyMascotPose(mascot, player, time) {
   skiL.visible = !rolling && player.mode !== 'boost';
   skiR.visible = !rolling && player.mode !== 'boost';
   snowball.visible = rolling;
+  snowOutline.visible = rolling;
   stars.visible = player.mode === 'dizzy';
 
   if (rolling) {
     snowball.rotation.x -= player.speed * 0.08;
-    snowball.scale.setScalar(player.mode === 'explode' ? 1.15 + Math.sin(time * 30) * 0.2 : 1);
+    const ballScale = player.mode === 'explode' ? 1.15 + Math.sin(time * 30) * 0.2 : 1;
+    snowball.scale.setScalar(ballScale);
+    snowOutline.scale.setScalar(ballScale);
+    snowOutline.rotation.x = snowball.rotation.x;
     mascot.rotation.x = 0;
   } else {
     const boosting = player.mode === 'boost';
@@ -129,6 +148,8 @@ export function applyMascotPose(mascot, player, time) {
     const ride = boosting ? 0.42 : 0;
     body.scale.set(1 + squash * 0.18, 1.08 - squash * 0.22, 0.95 + squash * 0.1);
     body.position.y = 0.78 + bob + player.y + ride;
+    outline.position.y = body.position.y;
+    outline.scale.copy(body.scale);
     mascot.userData.belly.position.y = 0.62 + bob + player.y + ride;
     mascot.userData.visor.position.y = 0.94 + bob + player.y + ride;
     armL.position.y = 0.7 + bob + player.y + ride;
@@ -146,7 +167,7 @@ export function applyMascotPose(mascot, player, time) {
     stars.visible = player.mode === 'dizzy';
     stars.children.forEach((star, i) => {
       const a = time * 6 + (i * Math.PI * 2) / 3;
-      star.position.set(Math.cos(a) * 0.45, Math.sin(time * 8 + i) * 0.08, Math.sin(a) * 0.45);
+      star.position.set(Math.cos(a) * 0.62, Math.sin(time * 8 + i) * 0.12, Math.sin(a) * 0.62);
     });
     mascot.rotation.z = Math.sin(time * 16) * (player.mode === 'dizzy' ? 0.28 : 0.18);
   }

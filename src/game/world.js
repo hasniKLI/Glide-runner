@@ -155,6 +155,15 @@ export class World {
     return { kind, lane, z, mesh, alive: true };
   }
 
+  spawnAhead(kind, lane, z) {
+    const group = new THREE.Group();
+    const item = kind === 'ramp' ? this.makeRamp(lane, z) : this.makeObstacle(kind, lane, z);
+    group.add(item.mesh);
+    this.root.add(group);
+    this.chunks.push({ z0: z, group, items: [item] });
+    return item;
+  }
+
   makeRamp(lane, z) {
     const mesh = createRamp(this.season);
     mesh.position.set(LANES[lane], 0, z);
