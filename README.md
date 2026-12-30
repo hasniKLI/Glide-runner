@@ -20,8 +20,9 @@ Score = distance + pièces. Le meilleur score est sauvegardé dans le navigateur
 
 ### Viralité
 
-- **Défie tes potes** : après un game over, partage un lien du type `?defi=120&de=Un%20pote`. À l’ouverture : *« Un pote t’a défié : bats 120 m ! »*
-- **Sauver le clip** : enregistre les ~8 dernières secondes (si le navigateur le permet). Sur certains iPhone / Safari, la capture canvas est limitée : le bouton l’indique.
+- **Défie tes potes** : après un game over, partage un lien du type `?defi=120&de=Lina`. Le défi porte sur la **distance** en mètres. À l’ouverture : *« Lina t’a défié : bats 120 m ! »*
+- **Partager le clip** : enregistre les ~11 dernières secondes, avec score et logo (si le navigateur le permet). Sur certains iPhone / Safari, la capture canvas est limitée : le bouton l’indique.
+- **Comment jouer** : tutoriel interactif au premier lancement, rejouable depuis l’écran titre.
 
 Aucune pub, aucun achat.
 

@@ -5,6 +5,8 @@ export class GameAudio {
     this.rumble = null;
     this.rumbleGain = null;
     this.enabled = true;
+    this.musicTimer = 0;
+    this.clipDest = null;
   }
 
   unlock() {
@@ -16,9 +18,22 @@ export class GameAudio {
     if (!Ctx) return;
     this.ctx = new Ctx();
     this.master = this.ctx.createGain();
-    this.master.gain.value = 0.22;
+    this.master.gain.value = this.enabled ? 0.22 : 0.0001;
     this.master.connect(this.ctx.destination);
+    this.clipDest = this.ctx.createMediaStreamDestination();
+    this.master.connect(this.clipDest);
     this.startRumble();
+  }
+
+  setMuted(muted) {
+    this.enabled = !muted;
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(muted ? 0.0001 : 0.22, this.ctx.currentTime, 0.03);
+    }
+  }
+
+  captureTracks() {
+    return this.clipDest ? this.clipDest.stream.getAudioTracks() : [];
   }
 
   startRumble() {
@@ -45,6 +60,16 @@ export class GameAudio {
     if (!this.rumbleGain || !this.ctx) return;
     const v = Math.max(0.0001, Math.min(0.55, amount));
     this.rumbleGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.08);
+  }
+
+  tickMusic(dt, playing) {
+    if (!this.ctx || !this.enabled || !playing) return;
+    this.musicTimer -= dt;
+    if (this.musicTimer > 0) return;
+    this.musicTimer = 0.42;
+    const notes = [196, 247, 294, 330, 294, 247];
+    const n = notes[Math.floor(performance.now() / 420) % notes.length];
+    this.beep(n, 0.18, 'triangle', 0.045);
   }
 
   beep(freq, dur, type = 'square', gain = 0.18, slide = 0) {

@@ -6,9 +6,12 @@ import {
   createCoin,
   createFence,
   createMountain,
+  createPlanche,
+  createRamp,
   createRock,
   createTree,
 } from '../models/worldObjects.js';
+import { PHYS } from './constants.js';
 
 function rand(a, b) {
   return a + Math.random() * (b - a);
@@ -34,7 +37,7 @@ export class World {
 
     this.lanes = new THREE.Group();
     const laneMat = new THREE.MeshLambertMaterial({ color: this.season.groundAccent });
-    for (const x of [-2.35, 0, 2.35]) {
+    for (const x of LANES) {
       const strip = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 220), laneMat);
       strip.rotation.x = -Math.PI / 2;
       strip.position.set(x, 0.02, 0);
@@ -82,8 +85,13 @@ export class World {
     const difficulty = Math.min(1, z0 / 700);
 
     if (!safe) {
+      const wantRamp = Math.random() < 0.18 + difficulty * 0.05;
       const pattern = Math.floor(Math.random() * 6);
-      if (pattern === 0) {
+      if (wantRamp) {
+        const lane = Math.floor(Math.random() * 3);
+        items.push(this.makeRamp(lane, z0 + 3));
+        this.addCoinLine(items, lane, z0 + 5, 4, PHYS.rampHeight + 0.7);
+      } else if (pattern === 0) {
         const lane = Math.floor(Math.random() * 3);
         items.push(this.makeObstacle('tree', lane, z0 + 8));
         this.addCoinLine(items, (lane + 1) % 3, z0 + 4, 4);
@@ -110,9 +118,11 @@ export class World {
         items.push(this.makeObstacle('rock', (lane + 1) % 3, z0 + 12));
       }
 
-      if (Math.random() < 0.16 + difficulty * 0.05) {
+      if (!wantRamp && Math.random() < 0.16 + difficulty * 0.05) {
         const lane = Math.floor(Math.random() * 3);
         items.push(this.makePickup('boost', lane, z0 + 14));
+      } else if (Math.random() < 0.08) {
+        items.push(this.makePickup('planche', Math.floor(Math.random() * 3), z0 + 12));
       }
       this.addCoinLine(items, Math.floor(Math.random() * 3), z0 + 2, 5);
     } else {
@@ -139,13 +149,33 @@ export class World {
   }
 
   makePickup(kind, lane, z) {
-    const mesh = kind === 'boost' ? createBoostPickup(this.season) : createCoin(this.season);
+    const mesh =
+      kind === 'boost' ? createBoostPickup(this.season) : kind === 'planche' ? createPlanche() : createCoin(this.season);
     mesh.position.set(LANES[lane], kind === 'coin' ? 1.05 : 0, z);
     return { kind, lane, z, mesh, alive: true };
   }
 
-  addCoinLine(items, lane, z, n) {
-    for (let i = 0; i < n; i++) items.push(this.makePickup('coin', lane, z + i * 1.5));
+  spawnAhead(kind, lane, z) {
+    const group = new THREE.Group();
+    const item = kind === 'ramp' ? this.makeRamp(lane, z) : this.makeObstacle(kind, lane, z);
+    group.add(item.mesh);
+    this.root.add(group);
+    this.chunks.push({ z0: z, group, items: [item] });
+    return item;
+  }
+
+  makeRamp(lane, z) {
+    const mesh = createRamp(this.season);
+    mesh.position.set(LANES[lane], 0, z);
+    return { kind: 'ramp', lane, z, len: PHYS.rampLen, height: PHYS.rampHeight, mesh, alive: true };
+  }
+
+  addCoinLine(items, lane, z, n, y = 1.05) {
+    for (let i = 0; i < n; i++) {
+      const coin = this.makePickup('coin', lane, z + i * 1.5);
+      coin.mesh.position.y = y;
+      items.push(coin);
+    }
   }
 
   addCoinArc(items, lane, z) {
@@ -186,11 +216,31 @@ export class World {
     });
   }
 
+  rideHeight(player) {
+    let height = 0;
+    for (const chunk of this.chunks) {
+      for (const item of chunk.items) {
+        if (!item.alive || item.kind !== 'ramp') continue;
+        if (item.lane !== player.lane) continue;
+        const local = player.z - item.z;
+        if (local < 0 || local > item.len) continue;
+        const surface = local < 3.2 ? (local / 3.2) * item.height : item.height;
+        if (player.y >= surface - 0.38) height = Math.max(height, surface);
+      }
+    }
+    return height;
+  }
+
   nearby(playerZ) {
     const list = [];
     for (const chunk of this.chunks) {
       for (const item of chunk.items) {
-        if (item.alive && Math.abs(item.z - playerZ) < 2.2) list.push(item);
+        if (!item.alive) continue;
+        if (item.kind === 'ramp') {
+          if (playerZ > item.z - 1.2 && playerZ < item.z + item.len + 0.6) list.push(item);
+        } else if (Math.abs(item.z - playerZ) < 2.2) {
+          list.push(item);
+        }
       }
     }
     return list;

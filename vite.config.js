@@ -5,6 +5,7 @@ export default defineConfig({
   build: {
     assetsDir: 'assets',
     sourcemap: false,
+    chunkSizeWarningLimit: 700,
   },
   server: {
     host: true,

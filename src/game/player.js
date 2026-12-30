@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LANES, PHYS } from './constants.js';
-import { applyMascotPose, createMascot, createSnowmobile } from '../models/mascot.js';
+import { applyMascotPose, createMascot } from '../models/mascot.js';
+import { createBoostVehicle } from '../models/vehicles.js';
 
 export class Player {
   constructor(scene, skin, season) {
@@ -8,7 +9,7 @@ export class Player {
     this.skin = skin;
     this.season = season;
     this.mascot = createMascot(skin);
-    this.snowmobile = createSnowmobile(season.boost.color);
+    this.snowmobile = createBoostVehicle(season);
     this.scene.add(this.mascot);
     this.scene.add(this.snowmobile);
     this.reset();
@@ -30,6 +31,13 @@ export class Player {
     this.invulnT = 0;
     this.alive = true;
     this.distance = 0;
+    this.groundY = 0;
+    this.landSquash = 0;
+    this.crashT = 0;
+    this.stumbleChainT = 0;
+    this.planche = false;
+    this.onRamp = false;
+    this.inverted = false;
     this.mascot.position.set(this.x, 0, this.z);
     this.mascot.rotation.set(0, 0, 0);
     this.snowmobile.visible = false;
@@ -48,11 +56,13 @@ export class Player {
   }
 
   applyAction(action, audio) {
-    if (!this.alive || this.mode === 'explode') return;
+    if (!this.alive || this.mode === 'explode' || this.mode === 'crash') return;
     const dizzy = this.mode === 'dizzy';
     let act = action;
+    this.inverted = false;
     if (dizzy && (act === 'left' || act === 'right') && Math.random() < 0.45) {
       act = act === 'left' ? 'right' : 'left';
+      this.inverted = true;
     }
 
     if (act === 'left' && this.lane > 0) {
@@ -103,9 +113,21 @@ export class Player {
       }
     }
 
+    if (this.stumbleChainT > 0) this.stumbleChainT -= dt;
+    if (this.landSquash > 0) this.landSquash = Math.max(0, this.landSquash - dt * 4.5);
+
+    if (this.mode === 'crash') {
+      this.crashT += dt;
+      this.speed = Math.max(0, this.speed - 28 * dt);
+      this.z += this.speed * dt;
+      this.mascot.position.set(this.x, 0, this.z);
+      applyMascotPose(this.mascot, this, performance.now() / 1000);
+      return;
+    }
+
     if (this.stumbleT > 0) {
       this.stumbleT -= dt;
-      this.speed = Math.max(PHYS.baseSpeed * 0.45, this.speed - 18 * dt);
+      this.speed = Math.max(PHYS.baseSpeed * 0.38, this.speed - 22 * dt);
     } else {
       const target = Math.min(PHYS.maxSpeed, PHYS.baseSpeed + this.distance * PHYS.accelPerMeter);
       this.speed = THREE.MathUtils.lerp(this.speed, boosting ? target * PHYS.boostMul : target, 1.6 * dt);
@@ -131,8 +153,10 @@ export class Player {
     } else {
       this.vy -= PHYS.gravity * dt;
       this.y += this.vy * dt;
-      if (this.y <= 0) {
-        this.y = 0;
+      const floor = this.groundY || 0;
+      if (this.y <= floor) {
+        if (this.vy < -6) this.landSquash = 1;
+        this.y = floor;
         this.vy = 0;
         if (this.mode === 'jump') this.mode = boosting ? 'boost' : this.dizzyT > 0 ? 'dizzy' : 'run';
       }
@@ -149,7 +173,10 @@ export class Player {
     this.snowmobile.position.set(this.x, 0, this.z);
     this.snowmobile.visible = boosting;
     applyMascotPose(this.mascot, this, performance.now() / 1000);
-    if (boosting) this.mascot.position.y = 0.28;
+    if (boosting) {
+      this.mascot.position.y = 0.18;
+      this.snowmobile.position.z = this.z - 0.05;
+    }
   }
 
   explode(audio) {
@@ -159,12 +186,34 @@ export class Player {
   }
 
   stumble(audio) {
-    if (this.invulnT > 0 || this.boostT > 0) return false;
+    if (this.invulnT > 0 || this.boostT > 0 || this.mode === 'crash') return 'ignore';
+    if (this.stumbleChainT > 0) {
+      this.crash(audio);
+      return 'crash';
+    }
     this.stumbleT = PHYS.stumbleTime;
-    this.invulnT = 1.05;
-    this.mode = this.mode === 'snowball' ? 'run' : this.mode;
+    this.stumbleChainT = PHYS.stumbleWindow;
+    this.invulnT = 0.9;
+    if (this.mode === 'snowball') this.mode = 'run';
     audio?.crash();
-    return true;
+    return 'stumble';
+  }
+
+  crash(audio) {
+    if (this.planche) {
+      this.planche = false;
+      this.stumbleT = PHYS.stumbleTime;
+      this.stumbleChainT = PHYS.stumbleWindow;
+      this.invulnT = 1.2;
+      audio?.crash();
+      return 'planche';
+    }
+    this.mode = 'crash';
+    this.crashT = 0;
+    this.alive = false;
+    this.snowmobile.visible = false;
+    audio?.crash();
+    return 'crash';
   }
 
   startBoost(audio) {

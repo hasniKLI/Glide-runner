@@ -1,10 +1,13 @@
-export const LANES = [-2.35, 0, 2.35];
+// Camera looks down +Z from behind the skier, so world +X is screen-left.
+export const LANES = [2.35, 0, -2.35];
 export const LANE_COUNT = 3;
 
 export const STORAGE_KEYS = {
   best: 'glide-runner-best',
   skin: 'glide-runner-skin',
   tutorial: 'glide-runner-tutorial',
+  pseudo: 'glide-runner-pseudo',
+  mute: 'glide-runner-mute',
 };
 
 export const SKINS = [
@@ -32,10 +35,15 @@ export const PHYS = {
   jumpVel: 13.2,
   snowballMax: 3,
   dizzyTime: 2.1,
-  stumbleTime: 0.85,
+  stumbleTime: 1.15,
+  stumbleWindow: 4.4,
+  recoverDelay: 4.6,
   boostTime: 7.2,
   boostMul: 1.45,
-  avalancheStart: 17,
-  avalancheCatch: 2.6,
+  avalancheStart: 16,
+  avalancheCatch: 2.4,
   coinLossOnBoom: 12,
+  rampLen: 9.2,
+  rampHeight: 1.48,
+  crashTime: 1.05,
 };

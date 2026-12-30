@@ -33,3 +33,23 @@ export function tutorialSeen() {
 export function markTutorialSeen() {
   localStorage.setItem(STORAGE_KEYS.tutorial, '1');
 }
+
+export function loadPseudo() {
+  return (localStorage.getItem(STORAGE_KEYS.pseudo) || '').trim().slice(0, 18);
+}
+
+export function savePseudo(name) {
+  const clean = String(name || '')
+    .trim()
+    .slice(0, 18);
+  if (clean) localStorage.setItem(STORAGE_KEYS.pseudo, clean);
+  return clean;
+}
+
+export function loadMute() {
+  return localStorage.getItem(STORAGE_KEYS.mute) === '1';
+}
+
+export function saveMute(muted) {
+  localStorage.setItem(STORAGE_KEYS.mute, muted ? '1' : '0');
+}
